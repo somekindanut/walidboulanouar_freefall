@@ -123,19 +123,30 @@ class OpenAICompatibleProvider:
                 msg = err.get("message", "") if isinstance(err, dict) else str(err)
                 raise ProviderError(f"{self.vendor} error: {redact_provider_text(msg)[:200]}")
             for choice in ev.get("choices") or []:
-                text = (choice.get("delta") or {}).get("content")
+                delta = choice.get("delta") or {}
+                reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                if isinstance(reasoning, str) and reasoning:
+                    self.timing.reasoning_chars += len(reasoning)
+                text = delta.get("content")
                 if text:
                     self.timing.mark_token()
                     yield text
                 if choice.get("finish_reason") == "length":
                     self.timing.truncated = True
             usage = ev.get("usage")
-            if usage:
+            if isinstance(usage, dict):
                 self.timing.input_tokens = usage.get("prompt_tokens")
                 self.timing.output_tokens = usage.get("completion_tokens")
                 cost = usage.get("cost")
                 if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0:
                     self.timing.cost_usd = float(cost)
+                details = usage.get("completion_tokens_details")
+                if (
+                    isinstance(details, dict)
+                    and isinstance(details.get("reasoning_tokens"), int)
+                    and not isinstance(details.get("reasoning_tokens"), bool)
+                ):
+                    self.timing.reasoning_tokens = details["reasoning_tokens"]
         self.timing.mark_done()
 
 
