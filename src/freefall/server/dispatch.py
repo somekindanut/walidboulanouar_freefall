@@ -596,8 +596,10 @@ class WireSink(Executor):
             # Typed, but the client could not read the text back (public #3454).
             why = observed.get("unverified")
             result.unverified = why if isinstance(why, str) and UNVERIFIED_CODE.fullmatch(why) else "unknown"
-        if cmd.verb == "open" and isinstance(observed, dict) and observed.get("open") in OPEN_KINDS:
-            result.opened_kind = observed["open"]
+        if cmd.verb == "open" and isinstance(observed, dict):
+            kind = observed.get("open")
+            if isinstance(kind, str) and kind in OPEN_KINDS:
+                result.opened_kind = kind
         if cmd.verb == "open":
             s.opened_kind = result.opened_kind  # the instant open's front check reads it
         switches = (  # only an open can move the target, and only on the client's say-so
