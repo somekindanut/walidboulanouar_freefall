@@ -56,6 +56,7 @@ from ..safety.gate import (
     SafetyGate,
     _unside,
     floor_unasked,
+    search_or_address_field,
     secure_field,
 )
 from ..tasks.routines import Recording
@@ -1670,6 +1671,28 @@ class SessionBrain(Brain):
     def _report_element(self) -> dict | None:
         f = self.executor.s.state.get("ax_focus")
         return _report_element(f) if isinstance(f, dict) else None
+
+    def _focus_app(self) -> str | None:
+        return self.frontmost_app()
+
+    def _carried_focus_override(self, carried_el: dict, carried_app: str | None) -> list[dict] | None:
+        """Re-check the client's latest `ax_focus` and frontmost app at dispatch
+        time before trusting a pre-assessed line that relied on carried
+        address-bar focus (#2048). Any newer state that switches apps, drops
+        focus, or moves away from the carried bar fails closed immediately."""
+        latest = self._report_element()
+        if self._focus_unknown_after_switch() or self.frontmost_app() != carried_app:
+            if latest is not None and (not search_or_address_field(latest) or latest.get("dialog")):
+                return [latest]
+            return []
+        if latest == carried_el:
+            return None
+        if latest is None:
+            return []
+        if not search_or_address_field(latest) or latest.get("dialog"):
+            return [latest]
+        cf = self.client_focus()
+        return [cf] if cf is not None else []
 
     def focus_due(self) -> bool:
         """A focus report is on its way and none counts yet: the client
