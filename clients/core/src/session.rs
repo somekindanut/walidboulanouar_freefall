@@ -957,42 +957,60 @@ impl<T: Transport> Client<T> {
 
     /// `open "name"`: no input events. A session with a target app opens only
     /// that app (`Notepad` is `notepad.exe`, `Calculator` is the
-    /// `CalculatorApp` it is shared as). Dry-run plans it. The shared app is
-    /// open while its bound process runs (the Windows client opens it at the
-    /// start when it was not), so that answers `already-open` instead
-    /// of a refusal the planner kept working around. Anything else: the
-    /// clients have no launcher, so acting says so instead of acknowledging it.
-    fn open(&self, name: &str) -> Result<Value, String> {
-        if let CaptureScope::Private {
-            name: target, binding, ..
-        } = &self.cfg.scope
+    /// `CalculatorApp` it is shared as) and checks that the bound process is
+    /// still running with an on-screen window. Dry-run plans it; live modes
+    /// delegate to the input backend when it implements `open` (Background
+    /// never steals focus; Private stays on the bound app), falling back to
+    /// `already-open` in Private mode and a refusal otherwise.
+    fn open(&mut self, name: &str) -> Result<Value, String> {
+        let private_target = match &self.cfg.scope {
+            CaptureScope::Private {
+                name: target, binding, ..
+            } => {
+                if !names_app(name, target) {
+                    return Err("off_target_app".into());
+                }
+                if self.cfg.mode == Mode::DryRun {
+                    return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
+                }
+                if self.b.probe.start_time(binding.pid) != Some(binding.start_time) {
+                    return Err("target_exited: target exited or its pid was reused".into());
+                }
+                // A live process is not enough: a Store app can stay suspended
+                // with no window after it was closed (second opinion).
+                let shown = self
+                    .b
+                    .capture
+                    .windows()
+                    .iter()
+                    .any(|w| w.owner == *binding && w.on_screen);
+                if !shown {
+                    return Err("target_not_shown: the shared app has no window on screen".into());
+                }
+                Some(*binding)
+            }
+            CaptureScope::FullScreen { .. } => {
+                if self.cfg.mode == Mode::DryRun {
+                    return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
+                }
+                None
+            }
+        };
+        let outcome = match self.b.input.open(name, self.cfg.mode, private_target) {
+            Some(res) => res?,
+            None if private_target.is_some() => return Ok(json!({ "via": "already-open" })),
+            None => return Err("bad_command: this client cannot open apps or folders yet".into()),
+        };
+        let mut obs = json!({ "via": outcome.via });
+        if let Some(kind) = outcome.kind {
+            obs["open"] = json!(kind);
+        }
+        if self.cfg.mode == Mode::Drive
+            && let Some(opened_app) = outcome.opened_app
         {
-            if !names_app(name, target) {
-                return Err("off_target_app".into());
-            }
-            if self.cfg.mode == Mode::DryRun {
-                return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
-            }
-            if self.b.probe.start_time(binding.pid) != Some(binding.start_time) {
-                return Err("target_exited: target exited or its pid was reused".into());
-            }
-            // A live process is not enough: a Store app can stay suspended
-            // with no window after it was closed (second opinion).
-            let shown = self
-                .b
-                .capture
-                .windows()
-                .iter()
-                .any(|w| w.owner == *binding && w.on_screen);
-            if !shown {
-                return Err("target_not_shown: the shared app has no window on screen".into());
-            }
-            return Ok(json!({ "via": "already-open" }));
+            obs["opened_app"] = json!(opened_app);
         }
-        if self.cfg.mode == Mode::DryRun {
-            return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
-        }
-        Err("bad_command: this client cannot open apps or folders yet".into())
+        Ok(obs)
     }
 
     fn run_element(&mut self, c: &WireCommand, line: &Line) -> Result<Value, String> {
