@@ -1262,3 +1262,25 @@ def test_cli_does_nothing_for_a_checklist_with_every_item_checked(monkeypatch, t
     rc, titles, planner, out = cli_run(monkeypatch, tmp_path, ["- [x] a\n- [X] b"], ['done "x"\n'], capsys)
     assert rc == 2 and titles == [] and planner.calls == []
     assert queue.ALL_CHECKED in out
+
+
+def test_a_rejected_queue_next_leaves_a_running_single_task_alone():
+    async def body(s):
+        hold = asyncio.Event()
+        scripted(s, ["hold"], [], hold)
+        await s.start("book a table", user=True)
+        await asyncio.sleep(0.05)
+
+        too_many = "\n".join(f"{i}. task {i}" for i in range(1, queue.MAX_ITEMS + 1))
+        with pytest.raises(ValueError, match=f"at most {queue.MAX_ITEMS}"):
+            await s.queue_next(too_many, user=True)
+        assert s.list is None and s.list_job is None
+
+        with pytest.raises(ValueError, match="mode"):
+            await s.queue_next("find a recipe", mode="invalid", user=True)
+        assert s.list is None and s.list_job is None
+
+        hold.set()
+        await s.job
+
+    with_session(body)
