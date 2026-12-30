@@ -37,6 +37,7 @@ struct TaskRecord: Identifiable, Codable, Equatable {
     var mode: String
     var notes: [String] = []
     var steps: [Step] = []
+    var startedByUser: Bool?
     var duration: Double { (ended ?? Date()).timeIntervalSince(started) }
     var landed: Bool { state == "done" }
 
@@ -74,12 +75,13 @@ enum TaskBook {
         if let i = tasks.firstIndex(where: { $0.run == key }) {
             tasks[i].state = t.state
             tasks[i].title = t.title
+            tasks[i].startedByUser = t.startedByUser
             if let n = t.notes { tasks[i].notes = n }
             if t.state == "done" || t.state == "stopped" { tasks[i].ended = tasks[i].ended ?? now }
         } else {
             let ended: Date? = t.state == "done" || t.state == "stopped" ? now : nil
             tasks.insert(TaskRecord(id: UUID().uuidString, run: key, title: t.title, state: t.state, started: now, ended: ended,
-                                    mode: mode, notes: t.notes ?? []), at: 0)
+                                    mode: mode, notes: t.notes ?? [], startedByUser: t.startedByUser), at: 0)
         }
         tasks = retainingHistory(tasks, session: session)
     }
@@ -966,6 +968,29 @@ final class AppState: ObservableObject {
     /// earlier session (the app or the brain quit mid-task) is history, not
     /// the current task, even while it is still among the newest 200.
     var current: TaskRecord? { TaskBook.activeIndex(session: brainSession, in: tasks).map { tasks[$0] } }
+    var runningUserTask: TaskRecord? {
+        guard status == .connected, let brainSession,
+              let index = TaskBook.activeIndex(session: brainSession, in: tasks),
+              tasks[index].startedByUser == true else { return nil }
+        return tasks[index]
+    }
+
+    func canStopAndEdit(_ task: TaskRecord) -> Bool {
+        guard let active = runningUserTask, active.id == task.id, active.title == task.title else { return false }
+        return !active.title.isEmpty && draft.isEmpty && forcedMode == nil && !live
+    }
+
+    /// The task Stop & edit stopped, until the brain reports it ended.
+    private var stoppedForEdit: String?
+
+    func stopAndEdit(_ task: TaskRecord) -> Bool {
+        guard canStopAndEdit(task) else { return false }
+        stop()
+        stoppedForEdit = task.id
+        draft = task.title
+        return true
+    }
+
     var recent: [TaskRecord] { Array(tasks.filter { $0.state != "active" }.prefix(3)) }
 
     // MARK: - Session
@@ -1447,6 +1472,17 @@ final class AppState: ObservableObject {
     func ask(_ text: String, replay: Bool = false) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
+        // The correction after Stop & edit: until the stopped task ends, the
+        // brain is still stopping and would refuse it as busy, so the draft
+        // stays in the field. Any other request while a task runs goes to the
+        // brain, which queues it after that task.
+        if !replay, let id = stoppedForEdit {
+            if runningUserTask?.id == id {
+                showProblem("Wait for the stopped task to end, then submit your draft.")
+                return
+            }
+            stoppedForEdit = nil
+        }
         // Name a missing permission now, instead of sending a request no frame can follow.
         if let problem = checkReadiness(for: .typed) {
             if firstTaskPending { firstTaskFix = FirstTask.fix(for: problem.id) }  // said in the card, with its button
