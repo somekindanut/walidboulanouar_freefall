@@ -106,6 +106,7 @@ BIN_NAME = re.compile(rf"(?:the\s+|la\s+|der\s+|el\s+|a\s+|o\s+)?{_BIN}(?:\s*\(.
 BACKS_OUT = re.compile(
     r"^(cancel|no|not now|don['’]?t\b.*|keep\b.*|close|back|dismiss|never mind|"
     r"cancelar|cerrar|no|annuler|fermer|non|abbrechen|schließen|nein|fechar|não|"
+    r"peruuta|sulje|ei|avbryt|stäng|nej|annuller|luk|lukk|nei|"  # fi, sv, da, no
     r"отмена|отменить|закрыть|нет|إلغاء|الغاء|إغلاق|اغلاق|لا|रद्द करें|रद्द|बंद करें|नहीं|"
     r"取消|关闭|關閉|否|キャンセル|閉じる|いいえ|취소|닫기|아니요|아니오)$",
     re.I,
@@ -153,7 +154,24 @@ _RISKY_WORDS = (
     "отправки|отправляю|отправлять|отправляет|отправьте|удаления|удаляю|удалять|удаляет|удалите|оплаты|"
     "оплачиваю|оплатите|покупка|покупки|купите|пароли|пароля|паролем|войдите|отпишитесь|отписка"  # ru
 )
-RISKY_I18N = re.compile(rf"\b({_RISKY_WORDS})\b", re.I)
+# Finnish, Swedish, Danish and Norwegian write most button names in plain
+# letters or with the ä and ö German has, so a score of 0 on "Poista" or
+# "Ta bort" (delete) did not show as unread either (unread_words below). Left
+# out: words that are as often something harmless ("svar" is an answer,
+# "tilaa" also room, "vastaa" also corresponds). The lookaheads keep "Poista
+# käytöstä" (turn off), "Kirjaudu ulos" (sign out) and "slet ikke" (not at
+# all) from asking.
+_NORDIC_RISKY_WORDS = (
+    "poista(?! (?:k[äa]yt[öo]st[äa]|valinta|valinnat))|lähetä|maksa|osta|julkaise|salasana|siirrä rahaa|"
+    "kirjaudu(?! ulos)|siirrä roskakoriin|tyhjennä roskakori|peruuta (?:tilaus|tilaukseni)|"  # fi
+    "ta bort|radera|skicka|svara|betala|köp|publicera|överför|beställ|lösenord|logga in|avinstallera|"
+    "flytta till papperskorgen|töm papperskorgen|avprenumerera|avsluta prenumeration(?:en)?|"  # sv
+    "slet(?! (?:ikke|ingen|intet))|fjern|køb|betal|overfør|udgiv|bestil|adgangskode|log ind|log på|afinstaller|"
+    "flyt til papirkurv(?:en)?|tøm papirkurv(?:en)?|afmeld|opsig abonnement(?:et)?|"  # da
+    "slett(?! (?:ikke|ingen))|kjøp|publiser|bestill|passord|logg inn|logg på|avinstaller|"
+    "flytt til papirkurv(?:en)?|flytt til papirkorg(?:a)?|tøm papirkurv(?:en)?|avslutt abonnement(?:et)?"  # no
+)
+RISKY_I18N = re.compile(rf"\b({_RISKY_WORDS}|{_NORDIC_RISKY_WORDS})\b", re.I)
 # Hindi typed in Latin script (Hinglish): send, delete or remove, buy, pay,
 # order and submit, each as the request or the button says it ("bhej do",
 # "hata dein", "kharidein", "bhugtan karein", "order karo"). English verbs
