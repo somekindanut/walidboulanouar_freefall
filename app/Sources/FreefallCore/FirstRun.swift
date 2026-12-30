@@ -7,34 +7,34 @@ import Foundation
 /// (docs/onboarding.md, Permissions).
 public enum PermissionPrompt {
     /// Every row: the switch to turn on is Freefall's, the rest of the list is not ours.
-    public static let onlyFreefall = "Turn on only the switch next to Freefall. Leave the other apps in the list as they are."
+    public static let onlyFreefall = L10n.text("Turn on only the switch next to Freefall. Leave the other apps in the list as they are.")
 
     /// macOS asks for the Mac's password (or Touch ID) to change a privacy switch.
-    public static let password = "macOS may ask for your Mac password to change the switch. That goes to macOS, never to Freefall."
+    public static let password = L10n.text("macOS may ask for your Mac password to change the switch. That goes to macOS, never to Freefall.")
 
     /// An open macOS alert was brought to the front instead of asking again.
-    public static let answerOpenAlert = "A macOS alert was waiting behind your windows and is in front now. "
-        + "Answer it (Open System Settings, or Deny), then click this button again."
+    public static let answerOpenAlert = L10n.text("A macOS alert was waiting behind your windows and is in front now. ")
+        + L10n.text("Answer it (Open System Settings, or Deny), then click this button again.")
     // The command box closes when it brings the alert forward, since it floats above it.
 
     /// When Freefall is not in the list on the page that opened.
-    public static let notListed = "Freefall not in the list? Click + under the list and pick Freefall in Applications, "
-        + "or drag Freefall in from the Finder window that Show in Finder opens."
+    public static let notListed = L10n.text("Freefall not in the list? Click + under the list and pick Freefall in Applications, ")
+        + L10n.text("or drag Freefall in from the Finder window that Show in Finder opens.")
 
     /// What happens after the click, in order, for `p`.
     public static func steps(_ p: OnboardingPermission) -> String {
         switch p {
         case .accessibility:
-            return "macOS shows an alert first: click Open System Settings. " + onlyFreefall + " " + password
-                + " Freefall comes back here by itself."
+            return L10n.text("macOS shows an alert first: click Open System Settings. ") + onlyFreefall + " " + password
+                + L10n.text(" Freefall comes back here by itself.")
         case .screenRecording:
-            return "System Settings opens on Screen & System Audio Recording. " + onlyFreefall + " " + password
-                + " macOS then asks to quit and reopen Freefall: click Quit & Reopen, setup comes back here."
+            return L10n.text("System Settings opens on Screen & System Audio Recording. ") + onlyFreefall + " " + password
+                + L10n.text(" macOS then asks to quit and reopen Freefall: click Quit & Reopen, setup comes back here.")
         case .microphone:
-            return "macOS asks once in its own alert: click Allow. Nothing is recorded until you hold the talk keys."
+            return L10n.text("macOS asks once in its own alert: click Allow. Nothing is recorded until you hold the talk keys.")
         case .inputMonitoring:
-            return "System Settings opens on Input Monitoring. " + onlyFreefall + " " + password
-                + " Freefall comes back here by itself."
+            return L10n.text("System Settings opens on Input Monitoring. ") + onlyFreefall + " " + password
+                + L10n.text(" Freefall comes back here by itself.")
         }
     }
 
@@ -194,9 +194,9 @@ public enum FirstTask {
     /// none works on this Mac), `talk` the talk shortcut.
     public static func line(open: String?, talk: String) -> String {
         if let open {
-            return "Start a task: type it below and click Start, or press \(open) in any app to open this box."
+            return L10n.text("Start a task: type it below and click Start, or press \(open) in any app to open this box.")
         }
-        return "Start a task: type it below and click Start, or click Freefall in the menu bar. Hold \(talk) to say it."
+        return L10n.text("Start a task: type it below and click Start, or click Freefall in the menu bar. Hold \(talk) to say it.")
     }
 
     /// A first task refused for a missing permission: one line saying which,
@@ -209,18 +209,18 @@ public enum FirstTask {
     public static func fix(for problemID: String) -> Fix? {
         let (name, pane): (String, String)
         switch problemID {
-        case "screen-recording": (name, pane) = ("Screen Recording", "Privacy_ScreenCapture")
-        case "accessibility": (name, pane) = (ControlPermission.name(), "Privacy_Accessibility")
-        case "microphone": (name, pane) = ("Microphone", "Privacy_Microphone")
-        case "input-monitoring": (name, pane) = ("Input Monitoring", "Privacy_ListenEvent")
+        case "screen-recording": (name, pane) = (L10n.text("Screen Recording"), "Privacy_ScreenCapture")
+        case "accessibility": (name, pane) = (L10n.label(ControlPermission.name()), "Privacy_Accessibility")
+        case "microphone": (name, pane) = (L10n.text("Microphone"), "Privacy_Microphone")
+        case "input-monitoring": (name, pane) = (L10n.text("Input Monitoring"), "Privacy_ListenEvent")
         default: return nil
         }
-        return Fix(line: "Not started: \(name) is off for Freefall. Turn it on, then click Start again.",
-                   button: "Open \(name)", pane: pane)
+        return Fix(line: L10n.text("Not started: \(name) is off for Freefall. Turn it on, then click Start again."),
+                   button: L10n.text("Open \(name)"), pane: pane)
     }
 
     /// The sample's button text.
-    public static var sampleTitle: String { "Try \u{201C}\(sample)\u{201D}" }
+    public static var sampleTitle: String { L10n.text("Try \u{201C}\(L10n.label(sample))\u{201D}") }
 
     /// The written result of the first task, for the answer card, when the
     /// task itself said nothing (an instant command, or a dry run). The watched
@@ -229,17 +229,17 @@ public enum FirstTask {
     /// `state` is the task's end state ("done" or "stopped"); `note` its last note.
     public static func result(title: String, state: String, dryRun: Bool, note: String?) -> String? {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = t.isEmpty ? "Your first task" : "\u{201C}\(t)\u{201D}"
+        let name = t.isEmpty ? L10n.text("Your first task") : L10n.text("\u{201C}\(t)\u{201D}")
         switch state {
         case "done":
             if dryRun {
-                return "Done: \(name) ran as a dry run. Freefall planned it and clicked nothing, so nothing opened. "
-                    + "The Demo model always runs this way; pick a real model in Settings > Models to get work done."
+                return L10n.text("Done: \(name) ran as a dry run. Freefall planned it and clicked nothing, so nothing opened. ")
+                    + L10n.text("The Demo model always runs this way; pick a real model in Settings > Models to get work done.")
             }
-            return "Done: \(name) finished."
+            return L10n.text("Done: \(name) finished.")
         case "stopped":
             let why = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return why.isEmpty ? "Stopped: \(name) did not finish." : "Stopped: \(name) did not finish. \(why)"
+            return why.isEmpty ? L10n.text("Stopped: \(name) did not finish.") : L10n.text("Stopped: \(name) did not finish. \(why)")
         default:
             return nil
         }

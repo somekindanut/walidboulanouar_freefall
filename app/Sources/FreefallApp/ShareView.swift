@@ -26,13 +26,13 @@ struct ShareConsent: View {
             }
             if state.captureMode == .app {
                 HStack(spacing: 8) {
-                    Text("App to share").font(T.callout).foregroundStyle(P.ink2)
+                    Text(L10n.text("App to share")).font(T.callout).foregroundStyle(P.ink2)
                     Picker("", selection: $state.privateApp) {
-                        Text("Pick an app").tag("")
+                        Text(L10n.text("Pick an app")).tag("")
                         ForEach(apps, id: \.self) { Text($0).tag($0) }
                     }
                     .labelsHidden().frame(width: 200)
-                    .accessibilityLabel("App to share in Private mode")
+                    .accessibilityLabel(L10n.text("App to share in Private mode"))
                 }
                 .padding(.bottom, 6)
                 Text(state.sendingText + ". " + Disclosure.privateModeMultiAppNote)
@@ -81,7 +81,7 @@ struct DisclosureView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 DropMark(size: 28)
-                Text("Before Freefall starts").font(T.title).foregroundStyle(P.ink)
+                Text(L10n.text("Before Freefall starts")).font(T.title).foregroundStyle(P.ink)
             }
             .padding(.bottom, 14)
             ShareConsent(state: state, accepted: done, cancelled: cancelled ?? done)

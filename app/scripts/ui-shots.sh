@@ -2,7 +2,9 @@
 # Capture Freefall UI screenshots into ../.scratch/ui/, each cropped to a
 # Freefall-owned window (the demo stage or an app window), never the desktop.
 #
-#   scripts/ui-shots.sh [overlay|windows|all]
+#   scripts/ui-shots.sh [overlay|windows|all|onboarding] [en|zh-Hans]
+# The language option applies to app windows and to the entirely offscreen
+# onboarding renderer. Overlay demos use the separate command-line client.
 #
 # Uses `freefall-client overlay-demo` (own backdrop, no input injected) and
 # `FreefallApp --shot NAME` (renders one window offscreen-safe and exits).
@@ -13,6 +15,24 @@ mkdir -p "$OUT"
 FREEFALL_CLIENT=".build/debug/freefall-client"
 APP=".build/debug/FreefallApp"
 WHAT="${1:-all}"
+LANGUAGE="${2:-}"
+case "$LANGUAGE" in
+  "") ;;
+  en|zh-Hans) OUT="$OUT/$LANGUAGE"; mkdir -p "$OUT" ;;
+  *) echo "Expected en or zh-Hans" >&2; exit 2 ;;
+esac
+
+render() {
+  if [ -n "$LANGUAGE" ]; then
+    exec "$APP" "$@" --ui-language "$LANGUAGE"
+  else
+    exec "$APP" "$@"
+  fi
+}
+
+if [ "$WHAT" = onboarding ]; then
+  render --render-onboarding "$OUT/onboarding"
+fi
 FRAME="$(mktemp -t ffframe)"
 
 shot_overlay() {  # state theme delay
@@ -34,7 +54,7 @@ shot_sheet() {  # theme
 }
 
 shot_window() {  # name theme
-  "$APP" --shot "$1" --theme "$2" --frame-file "$FRAME" >/dev/null 2>&1 &
+  render --shot "$1" --theme "$2" --frame-file "$FRAME" >/dev/null 2>&1 &
   pid=$!
   sleep 2.5
   screencapture -x -o -l "$(cat "$FRAME")" "$OUT/$1-$2.png"

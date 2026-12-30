@@ -37,14 +37,14 @@ public enum DriveDefault {
     }
 
     /// The step's words: short enough to read in one look.
-    public static let title = "Freefall works in Drive"
+    public static let title = L10n.text("Freefall works in Drive")
     public static let lines = [
-        "It uses your real mouse and keyboard while it acts.",
-        "While it acts, its pill with Stop stays on screen.",
-        "Press Esc twice to stop it; touch the mouse or keyboard to pause it.",
-        "Background works behind your windows and never moves your pointer.",
+        L10n.text("It uses your real mouse and keyboard while it acts."),
+        L10n.text("While it acts, its pill with Stop stays on screen."),
+        L10n.text("Press Esc twice to stop it; touch the mouse or keyboard to pause it."),
+        L10n.text("Background works behind your windows and never moves your pointer."),
     ]
-    public static let useDrive = "Use Drive"
-    public static let useBackground = "Use Background instead"
-    public static let switchHint = "Switch any time in Settings; Drive needs Safety > Allow Drive mode."
+    public static let useDrive = L10n.text("Use Drive")
+    public static let useBackground = L10n.text("Use Background instead")
+    public static let switchHint = L10n.text("Switch any time in Settings; Drive needs Safety > Allow Drive mode.")
 }

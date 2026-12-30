@@ -114,8 +114,8 @@ public final class BrainProcess {
         tokenLock.lock()
         defer { tokenLock.unlock() }
         guard running, let o = owner, o.port != o.requested else { return nil }
-        return "Port \(o.requested) is used by another program (not a Freefall brain), so Freefall's brain "
-            + "listens on \(o.port) this time."
+        return L10n.text("Port \(o.requested) is used by another program (not a Freefall brain), so Freefall's brain ")
+            + L10n.text("listens on \(o.port) this time.")
     }
 
     private func setOwner(_ value: (token: String, host: String, port: Int, requested: Int)?) {
@@ -258,7 +258,7 @@ public final class BrainProcess {
         do {
             try p.run()
         } catch {
-            return .failed("Could not start the brain (\(cmd.executable)): \(error.localizedDescription)")
+            return .failed(L10n.text("Could not start the brain (\(cmd.executable)): \(error.localizedDescription)"))
         }
         process = p
         setOwner((token, host, port, requested ?? port))

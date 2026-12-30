@@ -236,7 +236,7 @@ public final class BuddyModel: ObservableObject {
         labelText = text ?? s.word
         if changed {
             lastStateChange = Self.now
-            Announcer.shared.announce("Freefall is \(labelText.isEmpty ? "idle" : labelText)")
+            Announcer.shared.announce(L10n.text("Freefall is \(labelText.isEmpty ? L10n.text("idle") : labelText)"))
         }
         errorStart = s == .error ? Self.now : nil
         if s == .done { burstStart = Self.now }
@@ -325,8 +325,8 @@ public final class BuddyModel: ObservableObject {
 
     public func requestConfirm(id: String, summary: String, countdown: Double) {
         confirm = Confirm(id: id, summary: summary, total: max(1, countdown), start: clock())
-        set(state: .waiting, text: "Waiting for you")
-        Announcer.shared.announce("Freefall wants to \(summary.lowercased()) in \(Int(countdown)) seconds", high: true)
+        set(state: .waiting, text: L10n.text("Waiting for you"))
+        Announcer.shared.announce(L10n.text("Freefall wants to \(L10n.spokenSummary(summary)) in \(Int(countdown)) seconds"), high: true)
     }
 
     /// A "no" always counts, at once. A "yes" counts only from the user:

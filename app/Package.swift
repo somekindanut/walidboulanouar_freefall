@@ -48,7 +48,10 @@ let package = Package(
     ],
     targets: [
         // Pure Foundation: protocol, parser, mapping, event planning, kill switch.
-        .target(name: "FreefallCore", swiftSettings: v5),
+        .target(name: "FreefallCore", swiftSettings: v5, plugins: [.plugin(name: "MacStringCatalog")]),
+        // Command Line Tools builds also need translations in the standalone executable.
+        .executableTarget(name: "CompileMacStrings", path: "Tools/CompileMacStrings"),
+        .plugin(name: "MacStringCatalog", capability: .buildTool(), dependencies: ["CompileMacStrings"]),
         // macOS frameworks: capture, audio, executor, input tap, overlay, session.
         .target(
             name: "FreefallClient",

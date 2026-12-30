@@ -92,7 +92,7 @@ public struct Shortcut: Codable, Equatable, Hashable, Sendable {
         }
         let parts = mods + [Self.keyName(keyCode)]
         if parts.count == 1 { return parts[0] }
-        return parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+        return parts.dropLast().joined(separator: L10n.text(", ")) + L10n.text(" and ") + parts.last!
     }
 
     static let named: [UInt16: String] = [
@@ -109,7 +109,7 @@ public struct Shortcut: Codable, Equatable, Hashable, Sendable {
         if let k = Keys.codes.first(where: { $0.value == code && $0.key.count == 1 && $0.key != "+" })?.key {
             return k.uppercased()
         }
-        return "Key \(code)"
+        return L10n.text("Key \(code)")
     }
 
     public static let escapeKeyCode: UInt16 = Keys.escapeKeyCode
@@ -170,12 +170,12 @@ public enum SystemShortcuts {
 
     /// Shown in the popover on the launch where a saved ⌃Space was changed.
     public static func movedNote(from old: Shortcut = Shortcut.defaultTalk, to new: Shortcut = fallbackTalk) -> String {
-        "Your talk shortcut is now \(new.display). macOS uses \(old.display) to switch the keyboard input source on this Mac. Change it in Settings > Shortcuts."
+        L10n.text("Your talk shortcut is now \(new.display). macOS uses \(old.display) to switch the keyboard input source on this Mac. Change it in Settings > Shortcuts.")
     }
 
     /// Shown in Settings > Shortcuts and the popover when the chosen shortcut is one macOS holds.
     public static func note(_ s: Shortcut) -> String {
-        "\(s.display) also switches the keyboard input source on this Mac. Pick another shortcut, for example \(fallbackTalk.display)."
+        L10n.text("\(s.display) also switches the keyboard input source on this Mac. Pick another shortcut, for example \(fallbackTalk.display).")
     }
 }
 
@@ -223,44 +223,44 @@ public enum ShortcutRules {
 
     /// Common macOS system and app shortcuts (US layout key codes).
     static let known: [Known] = [
-        Known(combo: "cmd+space", name: "Spotlight"),
-        Known(combo: "option+cmd+space", name: "Finder search"),
-        Known(combo: "control+cmd+space", name: "Emoji & Symbols"),
-        Known(combo: "cmd+tab", name: "the app switcher"),
-        Known(combo: "shift+cmd+tab", name: "the app switcher"),
-        Known(combo: "cmd+`", name: "switching windows"),
-        Known(combo: "cmd+q", name: "Quit"),
-        Known(combo: "shift+cmd+q", name: "Log Out"),
-        Known(combo: "control+cmd+q", name: "Lock Screen"),
-        Known(combo: "option+cmd+escape", name: "Force Quit"),
-        Known(combo: "cmd+w", name: "Close Window"),
-        Known(combo: "cmd+h", name: "Hide"),
-        Known(combo: "option+cmd+h", name: "Hide Others"),
-        Known(combo: "cmd+m", name: "Minimize"),
-        Known(combo: "cmd+,", name: "Settings in every app"),
-        Known(combo: "control+cmd+f", name: "Full Screen"),
-        Known(combo: "cmd+c", name: "Copy"),
-        Known(combo: "cmd+v", name: "Paste"),
-        Known(combo: "cmd+x", name: "Cut"),
-        Known(combo: "cmd+z", name: "Undo"),
-        Known(combo: "shift+cmd+z", name: "Redo"),
-        Known(combo: "cmd+a", name: "Select All"),
-        Known(combo: "cmd+s", name: "Save"),
-        Known(combo: "cmd+p", name: "Print"),
-        Known(combo: "cmd+n", name: "New"),
-        Known(combo: "cmd+o", name: "Open"),
-        Known(combo: "cmd+f", name: "Find"),
-        Known(combo: "cmd+t", name: "New Tab"),
-        Known(combo: "shift+cmd+3", name: "Screenshot"),
-        Known(combo: "shift+cmd+4", name: "Screenshot"),
-        Known(combo: "shift+cmd+5", name: "Screenshot"),
-        Known(combo: "shift+cmd+/", name: "Help"),
-        Known(combo: "control+up", name: "Mission Control"),
-        Known(combo: "control+down", name: "App Exposé"),
-        Known(combo: "control+left", name: "switching Spaces"),
-        Known(combo: "control+right", name: "switching Spaces"),
-        Known(combo: "control+space", name: "Select the previous input source (only with more than one keyboard input source)", blocking: false),
-        Known(combo: "control+option+space", name: "Select the next input source (only with more than one keyboard input source)", blocking: false),
+        Known(combo: "cmd+space", name: L10n.text("Spotlight")),
+        Known(combo: "option+cmd+space", name: L10n.text("Finder search")),
+        Known(combo: "control+cmd+space", name: L10n.text("Emoji & Symbols")),
+        Known(combo: "cmd+tab", name: L10n.text("the app switcher")),
+        Known(combo: "shift+cmd+tab", name: L10n.text("the app switcher")),
+        Known(combo: "cmd+`", name: L10n.text("switching windows")),
+        Known(combo: "cmd+q", name: L10n.text("Quit", key: "shortcut.quit")),
+        Known(combo: "shift+cmd+q", name: L10n.text("Log Out")),
+        Known(combo: "control+cmd+q", name: L10n.text("Lock Screen")),
+        Known(combo: "option+cmd+escape", name: L10n.text("Force Quit")),
+        Known(combo: "cmd+w", name: L10n.text("Close Window")),
+        Known(combo: "cmd+h", name: L10n.text("Hide")),
+        Known(combo: "option+cmd+h", name: L10n.text("Hide Others")),
+        Known(combo: "cmd+m", name: L10n.text("Minimize")),
+        Known(combo: "cmd+,", name: L10n.text("Settings in every app")),
+        Known(combo: "control+cmd+f", name: L10n.text("Full Screen")),
+        Known(combo: "cmd+c", name: L10n.text("Copy")),
+        Known(combo: "cmd+v", name: L10n.text("Paste")),
+        Known(combo: "cmd+x", name: L10n.text("Cut")),
+        Known(combo: "cmd+z", name: L10n.text("Undo")),
+        Known(combo: "shift+cmd+z", name: L10n.text("Redo")),
+        Known(combo: "cmd+a", name: L10n.text("Select All")),
+        Known(combo: "cmd+s", name: L10n.text("Save")),
+        Known(combo: "cmd+p", name: L10n.text("Print")),
+        Known(combo: "cmd+n", name: L10n.text("New")),
+        Known(combo: "cmd+o", name: L10n.text("Open")),
+        Known(combo: "cmd+f", name: L10n.text("Find")),
+        Known(combo: "cmd+t", name: L10n.text("New Tab")),
+        Known(combo: "shift+cmd+3", name: L10n.text("Screenshot")),
+        Known(combo: "shift+cmd+4", name: L10n.text("Screenshot")),
+        Known(combo: "shift+cmd+5", name: L10n.text("Screenshot")),
+        Known(combo: "shift+cmd+/", name: L10n.text("Help")),
+        Known(combo: "control+up", name: L10n.text("Mission Control")),
+        Known(combo: "control+down", name: L10n.text("App Exposé")),
+        Known(combo: "control+left", name: L10n.text("switching Spaces")),
+        Known(combo: "control+right", name: L10n.text("switching Spaces")),
+        Known(combo: "control+space", name: L10n.text("Select the previous input source (only with more than one keyboard input source)"), blocking: false),
+        Known(combo: "control+option+space", name: L10n.text("Select the next input source (only with more than one keyboard input source)"), blocking: false),
     ]
 
     static let table: [Shortcut: Known] = {
@@ -272,17 +272,17 @@ public enum ShortcutRules {
     /// Nil when `s` is fine. `other` is the other Freefall shortcut (talk vs stop).
     public static func conflict(_ s: Shortcut, other: Shortcut? = nil) -> Conflict? {
         if s.keyCode == Shortcut.escapeKeyCode {
-            return Conflict(message: "Esc is kept for stopping: Esc twice always stops everything.", blocking: true)
+            return Conflict(message: L10n.text("Esc is kept for stopping: Esc twice always stops everything."), blocking: true)
         }
         if let other, other == s {
-            return Conflict(message: "Talk and stop need different shortcuts.", blocking: true)
+            return Conflict(message: L10n.text("Talk and stop need different shortcuts."), blocking: true)
         }
         let strong = s.modifiers.subtracting([.shift])
         if strong.isEmpty && !s.isFunctionKey {
-            return Conflict(message: "Add ⌃, ⌥ or ⌘ so normal typing never triggers it.", blocking: true)
+            return Conflict(message: L10n.text("Add ⌃, ⌥ or ⌘ so normal typing never triggers it."), blocking: true)
         }
         if let k = table[s] {
-            return Conflict(message: "\(s.display) is used by macOS for \(k.name).", blocking: k.blocking)
+            return Conflict(message: L10n.text("\(s.display) is used by macOS for \(k.name)."), blocking: k.blocking)
         }
         return nil
     }
@@ -295,7 +295,7 @@ public enum ShortcutRules {
     /// The same rules against every other Freefall shortcut (talk, stop, open).
     public static func conflict(_ s: Shortcut, others: [Shortcut]) -> Conflict? {
         if s.keyCode != Shortcut.escapeKeyCode, others.contains(s) {
-            return Conflict(message: "\(s.display) is already a Freefall shortcut. Each one needs its own keys.", blocking: true)
+            return Conflict(message: L10n.text("\(s.display) is already a Freefall shortcut. Each one needs its own keys."), blocking: true)
         }
         return conflict(s, other: nil)
     }

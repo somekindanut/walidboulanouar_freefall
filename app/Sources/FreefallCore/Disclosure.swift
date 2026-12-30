@@ -60,11 +60,11 @@ public enum Disclosure {
         let p = BrainLaunch.provider(named: provider)
         let resolved = p.resolvedModel(model)
         if p.scripted {
-            return "Model: Demo (scripted on this Mac; no frames are sent)."
+            return L10n.text("Model: Demo (scripted on this Mac; no frames are sent).")
         }
         let short = (resolved.split(separator: "/").last.map(String.init) ?? resolved).lowercased()
         let label = short == "gpt-6.1-terra" ? "GPT-6.1 Terra (\(resolved))" : resolved
-        return "Model: \(label) via \(p.name)."
+        return L10n.text("Model: \(label) via \(L10n.label(p.name)).")
     }
 
     /// Brain specs that send nothing anywhere: the offline safety checks, the
@@ -288,7 +288,7 @@ public enum Disclosure {
         switch names.count {
         case 0: return ""
         case 1: return names[0]
-        default: return names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+        default: return names.dropLast().joined(separator: L10n.text(", ")) + L10n.text(" and ") + names[names.count - 1]
         }
     }
 
@@ -320,23 +320,23 @@ public enum Disclosure {
     /// onboarding share step.
     public static func confirmButtonTitle(capture: CaptureMode) -> String {
         switch capture {
-        case .screen: return "Share whole screen & keep going"
-        case .app: return "Share this app & keep going"
+        case .screen: return L10n.text("Share whole screen & keep going")
+        case .app: return L10n.text("Share this app & keep going")
         }
     }
 
     /// Secondary mode-switch button label on the consent sheet.
     public static func switchModeButtonTitle(capture: CaptureMode) -> String {
         switch capture {
-        case .screen: return "Use Private mode (one app only)"
-        case .app: return "Share whole screen instead"
+        case .screen: return L10n.text("Use Private mode (one app only)")
+        case .app: return L10n.text("Share whole screen instead")
         }
     }
 
     /// Plain note shown when Private mode is selected so users know multi-app
     /// tasks need whole-screen sharing.
     public static let privateModeMultiAppNote =
-        "Private mode shares one app only — multi-app tasks need whole screen."
+        L10n.text("Private mode shares one app only — multi-app tasks need whole screen.")
 
     /// The first-run screen, shown once before any frame is sent. With
     /// `voiceLocal`, speech becomes text on this Mac and the voice is not sent.
@@ -344,22 +344,22 @@ public enum Disclosure {
     public static func firstRun(recipients: [String], voiceLocal: Bool = false, memoryOn: Bool = false,
                                 provider: String? = nil, model: String? = nil) -> String {
         guard !recipients.isEmpty else {
-            let base = "Freefall sees your whole screen — not just one page or window — on this Mac only so it can work across apps. It also reads the text and controls of the app you ask Freefall to use, even when another window covers it, and your voice, on this Mac only, while it is running."
+            let base = L10n.text("Freefall sees your whole screen — not just one page or window — on this Mac only so it can work across apps. It also reads the text and controls of the app you ask Freefall to use, even when another window covers it, and your voice, on this Mac only, while it is running.")
             return memoryOn ? base + " " + memoryLocal : base
         }
         let dest = wholeScreenDestination(recipients: recipients, provider: provider, model: model)
         let base = voiceLocal
-            ? "Freefall sees your whole screen — not just one page or window — and sends screenshots to \(dest) so it can work across apps. It also sends the text and controls of the app you ask Freefall to use, even when another window covers it, while it is running. Your voice stays on this Mac."
-            : "Freefall sees your whole screen — not just one page or window — and sends screenshots to \(dest) so it can work across apps. It also sends the text and controls of the app you ask Freefall to use, even when another window covers it, and your voice, while it is running."
+            ? L10n.text("Freefall sees your whole screen — not just one page or window — and sends screenshots to \(dest) so it can work across apps. It also sends the text and controls of the app you ask Freefall to use, even when another window covers it, while it is running. Your voice stays on this Mac.")
+            : L10n.text("Freefall sees your whole screen — not just one page or window — and sends screenshots to \(dest) so it can work across apps. It also sends the text and controls of the app you ask Freefall to use, even when another window covers it, and your voice, while it is running.")
         return memoryOn ? base + " " + memorySent : base
     }
 
-    static let voiceStays = "; your voice stays on this Mac"
+    static let voiceStays = L10n.text("; your voice stays on this Mac")
 
     /// Push to talk's last speech path (FreefallClient/OnDeviceSpeech.swift),
     /// shown under the first-run text: it sends nothing, so it adds no company.
     public static let onDeviceSpeech =
-        "If your speech setting cannot turn a push to talk into text, Apple's speech recognition does it on this Mac. Nothing is sent for that."
+        L10n.text("If your speech setting cannot turn a push to talk into text, Apple's speech recognition does it on this Mac. Nothing is sent for that.")
 
     /// Who receives per-app notes: the planner only (they go into its prompt),
     /// named as in `recipients`; for the Local model, its server when that is
@@ -374,15 +374,15 @@ public enum Disclosure {
     /// Per-app notes (Settings > Privacy), in "What leaves your Mac" and the notes section.
     public static func appNotesLine(recipient: String?) -> String {
         guard let recipient else {
-            return "Notes for one app stay on this Mac: the model you picked runs here."
+            return L10n.text("Notes for one app stay on this Mac: the model you picked runs here.")
         }
-        return "Notes for one app go to \(recipient) with requests while that app is the one Freefall works in or the one in front."
+        return L10n.text("Notes for one app go to \(recipient) with requests while that app is the one Freefall works in or the one in front.")
     }
 
     /// Memory (Settings > Privacy), when the model is remote.
-    public static let memorySent = "Memory is on: your requests also carry a short list of your recent tasks and stated preferences, kept only on this Mac in ~/.freefall."
+    public static let memorySent = L10n.text("Memory is on: your requests also carry a short list of your recent tasks and stated preferences, kept only on this Mac in ~/.freefall.")
     /// Memory with a model on this Mac: nothing leaves it.
-    public static let memoryLocal = "Memory is on: your recent tasks and stated preferences stay on this Mac in ~/.freefall."
+    public static let memoryLocal = L10n.text("Memory is on: your recent tasks and stated preferences stay on this Mac in ~/.freefall.")
 
     /// The first-run screen for the current setup. The Live model's company
     /// is named only while Live is on: with Live off nothing goes to it, so
@@ -459,13 +459,13 @@ public enum Disclosure {
 
     /// The extra line when the disclosure is shown again: who is new.
     public static func newRecipientsLine(_ new: [String]) -> String? {
-        new.isEmpty ? nil : "New since you last agreed: \(list(new))."
+        new.isEmpty ? nil : L10n.text("New since you last agreed: \(list(new)).")
     }
 
     /// The line under it, next to the Private mode switch: plain disclosure of
     /// full-screen default with a live indicator and Private mode as opt-in.
     public static let privateModeHint =
-        "Full screen is shared by default with a live menu-bar indicator. Private mode (opt-in) sends only the windows of one app you pick — multi-app tasks need full screen."
+        L10n.text("Full screen is shared by default with a live menu-bar indicator. Private mode (opt-in) sends only the windows of one app you pick — multi-app tasks need full screen.")
 
     /// Only the voice leaves this Mac: the brain reported that frames and app
     /// text do not (`session.created.screen_local`), and the one name listed is
@@ -485,13 +485,13 @@ public enum Disclosure {
     public static func menuBarTitle(capture: CaptureMode, targetApp: String?, recipients: [String], active: Bool = true,
                                     voiceOnly: Bool = false) -> String {
         let app = targetApp.flatMap { $0.isEmpty ? nil : $0 }
-        if capture == .app && app == nil { return "Private: no app picked" }
-        if recipients.isEmpty { return "Stays on this Mac" }
+        if capture == .app && app == nil { return L10n.text("Private: no app picked") }
+        if recipients.isEmpty { return L10n.text("Stays on this Mac") }
         if voiceOnly {
-            return active ? "Voice → \(recipients.joined(separator: ", "))" : "Voice shared with \(list(recipients)) when you talk"
+            return active ? L10n.text("Voice → \(recipients.joined(separator: L10n.text(", ")))") : L10n.text("Voice shared with \(list(recipients)) when you talk")
         }
-        guard active else { return "Shared with \(list(recipients)) when you ask" }
-        return "\(capture == .screen ? "Whole screen" : app ?? "") → \(recipients.joined(separator: ", "))"
+        guard active else { return L10n.text("Shared with \(list(recipients)) when you ask") }
+        return L10n.text("\(capture == .screen ? "Whole screen" : app ?? "") → \(recipients.joined(separator: ", "))")
     }
 
     /// The indicator sentence (tooltip, popover, Settings): what is sent, and
@@ -501,26 +501,26 @@ public enum Disclosure {
         let stays = voiceLocal ? voiceStays : ""
         switch capture {
         case .screen:
-            if recipients.isEmpty { return "Your whole screen, voice and app text stay on this Mac" }
+            if recipients.isEmpty { return L10n.text("Your whole screen, voice and app text stay on this Mac") }
             if voiceOnly {
-                return active ? "Sending your voice to \(list(recipients)); your screen and app text stay on this Mac"
-                    : "Your voice is shared with \(list(recipients)) when you talk; your screen and app text stay on this Mac"
+                return active ? L10n.text("Sending your voice to \(list(recipients)); your screen and app text stay on this Mac")
+                    : L10n.text("Your voice is shared with \(list(recipients)) when you talk; your screen and app text stay on this Mac")
             }
             if voiceLocal {
-                return active ? "Freefall is sharing your whole screen and app text with \(list(recipients))\(stays)"
-                    : "Shared with \(list(recipients)) when you ask: your whole screen and app text\(stays)"
+                return active ? L10n.text("Freefall is sharing your whole screen and app text with \(list(recipients))\(stays)")
+                    : L10n.text("Shared with \(list(recipients)) when you ask: your whole screen and app text\(stays)")
             }
-            return active ? "Freefall is sharing your whole screen, voice and app text with \(list(recipients))"
-                : "Shared with \(list(recipients)) when you ask: your whole screen, voice and app text"
+            return active ? L10n.text("Freefall is sharing your whole screen, voice and app text with \(list(recipients))")
+                : L10n.text("Shared with \(list(recipients)) when you ask: your whole screen, voice and app text")
         case .app:
-            guard let app = targetApp, !app.isEmpty else { return "Private mode: pick an app to share in Settings" }
-            if recipients.isEmpty { return "Private: only \(app), and it stays on this Mac" }
+            guard let app = targetApp, !app.isEmpty else { return L10n.text("Private mode: pick an app to share in Settings") }
+            if recipients.isEmpty { return L10n.text("Private: only \(app), and it stays on this Mac") }
             if voiceOnly {
-                return active ? "Private: only \(app), and it stays on this Mac; sending your voice to \(list(recipients))"
-                    : "Private: only \(app), and it stays on this Mac; your voice is shared with \(list(recipients)) when you talk"
+                return active ? L10n.text("Private: only \(app), and it stays on this Mac; sending your voice to \(list(recipients))")
+                    : L10n.text("Private: only \(app), and it stays on this Mac; your voice is shared with \(list(recipients)) when you talk")
             }
-            return active ? "Private: sending only \(app) to \(list(recipients))\(stays)"
-                : "Private: \(app) only, shared with \(list(recipients)) when you ask\(stays)"
+            return active ? L10n.text("Private: sending only \(app) to \(list(recipients))\(stays)")
+                : L10n.text("Private: \(app) only, shared with \(list(recipients)) when you ask\(stays)")
         }
     }
 }
