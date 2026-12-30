@@ -312,6 +312,20 @@ def test_every_frame_of_a_fake_dry_run_session_validates(brain_os, monkeypatch):
     assert used == [{"darwin": "press cmd+delete", "win32": "press shift+del"}[brain_os]], used
 
 
+def test_screen_delta_capability_is_answered_in_session_created():
+    async def created(caps):
+        ws = FakeWS()
+        s = Session(Config(provider="fake:demo", decider="fake", stt="fake:search"), ws)
+        create = dict(DEFS["SessionCreate"]["examples"][0])
+        create["capabilities"] = caps
+        await s.create(create)
+        await s.close()
+        return [f for f in ws.text if f["type"] == "session.created"][0]["data"]
+
+    assert asyncio.run(created(["screen.delta"])).get("screen_delta") is True
+    assert "screen_delta" not in asyncio.run(created(["ax.query"]))
+
+
 # ------------------------------------------------------------------ Swift client (static)
 def swift_source() -> str:
     for rel in ("app/Sources/FreefallCore/Protocol.swift", "clients/macos/Sources/FreefallCore/Protocol.swift"):

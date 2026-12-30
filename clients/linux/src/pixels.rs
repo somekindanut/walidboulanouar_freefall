@@ -165,6 +165,26 @@ impl Canvas {
         }
     }
 
+    /// The `[x, y, w, h]` part of this canvas, clamped to it. A rect from
+    /// [`crate::delta`] always lies inside, so the clamp only guards callers.
+    pub fn crop(&self, rect: [i64; 4]) -> Canvas {
+        let x = rect[0].clamp(0, self.width as i64);
+        let y = rect[1].clamp(0, self.height as i64);
+        let w = rect[2].clamp(0, self.width as i64 - x);
+        let h = rect[3].clamp(0, self.height as i64 - y);
+        let (x, y, w, h) = (x as usize, y as usize, w as usize, h as usize);
+        let mut rgb = Vec::with_capacity(w * h * 3);
+        for row in y..y + h {
+            let start = (row * self.width as usize + x) * 3;
+            rgb.extend_from_slice(&self.rgb[start..start + w * 3]);
+        }
+        Canvas {
+            width: w as u32,
+            height: h as u32,
+            rgb,
+        }
+    }
+
     pub fn jpeg(&self, quality: u8) -> Result<Vec<u8>, String> {
         let (w, h) = (u16::try_from(self.width), u16::try_from(self.height));
         let (Ok(w), Ok(h)) = (w, h) else {
@@ -382,6 +402,20 @@ mod tests {
         assert_eq!(lit, vec![5, 6, 9, 10]);
         assert_eq!(c.paste(&white, 3, 3, 10, 10, [0, 0, 4, 4]), 0, "outside the canvas");
         assert_eq!(c.paste(&white[..5], 3, 3, 0, 0, [0, 0, 4, 4]), 0, "short source");
+    }
+
+    #[test]
+    fn crop_keeps_only_the_rect() {
+        let mut c = Canvas::black(4, 3);
+        c.rgb[(4 + 1) * 3] = 255; // red at (1, 1)
+        c.rgb[(2 * 4 + 2) * 3 + 2] = 255; // blue at (2, 2)
+        let cut = c.crop([1, 1, 2, 2]);
+        assert_eq!((cut.width, cut.height), (2, 2));
+        assert_eq!(cut.rgb[0..3], [255, 0, 0]);
+        assert_eq!(cut.rgb[3 * 3..3 * 3 + 3], [0, 0, 255]);
+        assert_eq!(cut.rgb.len(), 12);
+        let edge = c.crop([3, 2, 5, 5]);
+        assert_eq!((edge.width, edge.height), (1, 1));
     }
 
     #[test]

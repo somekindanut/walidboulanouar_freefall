@@ -14,6 +14,14 @@ pub struct Frame {
     /// The process the pixels came from: Some(binding) for a Private-mode
     /// frame built only from that process's windows, None for full screen.
     pub owner: Option<TargetBinding>,
+    /// Region-delta capture: Some([x, y, w, h]) when `jpeg` holds only this
+    /// region of the full frame, in frame pixels; None when it holds the
+    /// whole frame.
+    pub delta: Option<[u32; 4]>,
+    /// The client's `changed_rect` for `media.frame.meta`: [] for an
+    /// unchanged heartbeat, the whole frame for the first frame or a new
+    /// size, else the box that changed. None: not reported, as before.
+    pub changed_rect: Option<Vec<i64>>,
 }
 
 pub trait Capture {
@@ -44,6 +52,19 @@ pub trait Capture {
     /// Windows: Windows.Graphics.Capture (per window in Private mode).
     /// Linux: X11 per-window capture, or the ScreenCast portal on Wayland.
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String>;
+    /// Whether this backend can send region-delta frames ([`Capture::grab_changed`]).
+    /// Default: no.
+    fn supports_delta(&self) -> bool {
+        false
+    }
+    /// Capture what `plan` allows, as a region delta when the backend supports
+    /// it: Ok(None) when nothing changed since the last frame (the session
+    /// sends nothing), else the frame, with `Frame::delta` set when only that
+    /// region is encoded and `Frame::changed_rect` saying where it changed.
+    /// Default: [`Capture::grab`] (a full frame, no delta).
+    fn grab_changed(&mut self, display: u32, plan: &CapturePlan) -> Result<Option<Frame>, String> {
+        self.grab(display, plan).map(Some)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

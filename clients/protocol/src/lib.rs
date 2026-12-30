@@ -119,6 +119,9 @@ pub const BRAIN_TO_CLIENT: [&str; 20] = [
 /// Capabilities this skeleton implements. `live` and `voice.out` come later.
 pub const CAPABILITIES: [&str; 2] = ["ax.query", "ax.elements"];
 
+/// Capability: the client sends region-delta frames (`media::MediaKind::ScreenDelta`).
+pub const SCREEN_DELTA: &str = "screen.delta";
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
@@ -411,6 +414,10 @@ pub struct SessionCreated {
     /// Speech-to-text runs on this computer. Absent from older brains.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_local: Option<bool>,
+    /// The brain accepts region-delta frames (the client sent capability
+    /// `screen.delta`). Absent from older brains.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen_delta: Option<bool>,
     /// Outside Live, no frame or app text leaves the brain's computer: its
     /// planner, safety check and pointer run there. Absent from older brains;
     /// anything but `true` counts as "may leave" (a garbled value too).

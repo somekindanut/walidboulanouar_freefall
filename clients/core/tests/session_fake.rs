@@ -699,6 +699,159 @@ fn each_capture_cycle_reads_the_live_display_layout() {
 }
 
 #[test]
+fn a_brain_that_accepts_screen_deltas_gets_a_cropped_frame_and_its_region() {
+    use freefall_client_core::backend::{Capture, Frame};
+    use freefall_client_core::privacy::{CapturePlan, WindowInfo};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct Delta {
+        inner: fakes::FakeCapture,
+        calls: Rc<RefCell<u32>>,
+        script: Vec<Option<Frame>>,
+    }
+
+    impl Capture for Delta {
+        fn displays(&self) -> Vec<DisplayInfo> {
+            self.inner.displays()
+        }
+        fn display_bounds(&self, display: u32) -> Option<[f64; 4]> {
+            self.inner.display_bounds(display)
+        }
+        fn windows(&self) -> Vec<WindowInfo> {
+            self.inner.windows()
+        }
+        fn grab(&mut self, _display: u32, _plan: &CapturePlan) -> Result<Frame, String> {
+            panic!("the brain accepts deltas: the session must call grab_changed");
+        }
+        fn supports_delta(&self) -> bool {
+            true
+        }
+        fn grab_changed(&mut self, _display: u32, _plan: &CapturePlan) -> Result<Option<Frame>, String> {
+            *self.calls.borrow_mut() += 1;
+            Ok(self.script.remove(0))
+        }
+    }
+
+    let calls = Rc::new(RefCell::new(0));
+    let (client_end, brain_end) = mem_pair();
+    let mut brain = Brain(brain_end);
+    brain.say(
+        "session.created",
+        json!({"session": "s_1", "brain": "freefall/0.2", "screen_delta": true}),
+    );
+    let (mut backends, _h) = fakes::backends(None);
+    backends.capture = Box::new(Delta {
+        inner: fakes::FakeCapture::default(),
+        calls: calls.clone(),
+        script: vec![
+            Some(Frame {
+                jpeg: b"delta-jpeg".to_vec(),
+                width: 1280,
+                height: 800,
+                owner: None,
+                delta: Some([10, 20, 30, 40]),
+                changed_rect: Some(vec![10, 20, 30, 40]),
+            }),
+            None,
+        ],
+    });
+    let mut c = Client::new(ClientConfig::new("freefall-linux/0.1"), client_end, backends);
+    c.start(T).unwrap();
+    let create = brain.expect("session.create");
+    assert!(
+        create["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(SCREEN_DELTA)),
+        "{create}"
+    );
+    assert!(c.capture_once().unwrap());
+    let payload = match brain.0.recv(T).unwrap().expect("a frame") {
+        Incoming::Binary(b) => {
+            let (kind, _ts, seq, payload) = media::decode(&b).unwrap();
+            assert_eq!((kind, seq), (media::MediaKind::ScreenDelta, 1));
+            payload.to_vec()
+        }
+        Incoming::Text(t) => panic!("expected a binary frame, got {t}"),
+        Incoming::Closed => panic!("closed"),
+    };
+    assert_eq!(
+        media::decode_delta(&payload).unwrap(),
+        ([10, 20, 30, 40], &b"delta-jpeg"[..])
+    );
+    let meta = brain.expect("media.frame.meta");
+    assert_eq!(
+        (meta["width"].as_u64(), meta["height"].as_u64()),
+        (Some(1280), Some(800))
+    );
+    assert_eq!(meta["changed_rect"], json!([10, 20, 30, 40]));
+
+    // Nothing changed: no frame and no metadata, and capture says so.
+    assert!(!c.capture_once().unwrap());
+    assert!(brain.idle());
+    assert_eq!(*calls.borrow(), 2);
+}
+
+#[test]
+fn a_brain_without_screen_delta_gets_whole_frames() {
+    use freefall_client_core::backend::{Capture, Frame};
+    use freefall_client_core::privacy::{CapturePlan, WindowInfo};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct Legacy {
+        inner: fakes::FakeCapture,
+        deltas: Rc<RefCell<u32>>,
+    }
+
+    impl Capture for Legacy {
+        fn displays(&self) -> Vec<DisplayInfo> {
+            self.inner.displays()
+        }
+        fn display_bounds(&self, display: u32) -> Option<[f64; 4]> {
+            self.inner.display_bounds(display)
+        }
+        fn windows(&self) -> Vec<WindowInfo> {
+            self.inner.windows()
+        }
+        fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
+            self.inner.grab(display, plan)
+        }
+        fn supports_delta(&self) -> bool {
+            true
+        }
+        fn grab_changed(&mut self, _display: u32, _plan: &CapturePlan) -> Result<Option<Frame>, String> {
+            *self.deltas.borrow_mut() += 1;
+            Ok(None)
+        }
+    }
+
+    let deltas = Rc::new(RefCell::new(0));
+    let (client_end, brain_end) = mem_pair();
+    let mut brain = Brain(brain_end);
+    brain.say("session.created", json!({"session": "s_1", "brain": "freefall/0.2"}));
+    let (mut backends, _h) = fakes::backends(None);
+    backends.capture = Box::new(Legacy {
+        inner: fakes::FakeCapture::default(),
+        deltas: deltas.clone(),
+    });
+    let mut c = Client::new(ClientConfig::new("freefall-linux/0.1"), client_end, backends);
+    c.start(T).unwrap();
+    let create = brain.expect("session.create");
+    assert!(
+        create["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(SCREEN_DELTA))
+    );
+    assert!(c.capture_once().unwrap());
+    assert_eq!(brain.expect("media")["kind"], json!(1));
+    assert!(brain.expect("media.frame.meta").get("changed_rect").is_none());
+    assert_eq!(*deltas.borrow(), 0, "an old brain never gets grab_changed");
+}
+
+#[test]
 fn session_create_carries_the_platform() {
     let (client_end, brain_end) = mem_pair();
     let mut brain = Brain(brain_end);

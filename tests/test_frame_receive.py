@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import struct
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
@@ -88,3 +90,52 @@ def test_dropped_jpeg_is_not_reused(session):
         session.media(packet(2, jpeg))
     assert decode.call_count == 1
     assert session.ring.newest().changed
+
+
+def delta(seq, rect, jpeg):
+    return HEADER.pack(4, seq / 4, seq) + struct.pack(">4I", *rect) + jpeg
+
+
+def test_a_screen_delta_is_pasted_into_the_last_whole_frame(session):
+    whole = encode_jpeg(Image.new("RGB", (64, 48), "white"))
+    region = encode_jpeg(Image.new("RGB", (16, 16), "red"))
+    session.media(packet(1, whole))
+    session.media(delta(2, (20, 10, 16, 16), region))
+    frame = session.ring.newest()
+    assert (frame.seq, frame.width, frame.height) == (2, 64, 48)
+    assert frame.changed
+    with Image.open(BytesIO(frame.jpeg)) as im:
+        im = im.convert("RGB")
+        r, g, b = im.getpixel((25, 15))
+        assert r > 200 and g < 60 and b < 60
+        r, g, b = im.getpixel((2, 2))
+        assert min(r, g, b) > 200
+
+
+def test_a_delta_without_a_whole_frame_or_outside_it_is_refused(session):
+    region = encode_jpeg(Image.new("RGB", (8, 8), "red"))
+    with pytest.raises(ValueError, match="without a whole frame"):
+        session.media(delta(1, (0, 0, 8, 8), region))
+    whole = encode_jpeg(Image.new("RGB", (32, 24), "white"))
+    session.media(packet(1, whole))
+    with pytest.raises(ValueError, match="outside the frame"):
+        session.media(delta(2, (30, 0, 8, 8), region))
+    with pytest.raises(ValueError, match="screen delta size"):
+        session.media(delta(2, (0, 0, 4, 4), region))
+    with pytest.raises(ValueError, match="short screen delta"):
+        session.media(HEADER.pack(4, 0.5, 2) + struct.pack(">4I", 0, 0, 8, 8))
+    assert session.ring.seq == 1
+
+
+def test_a_heartbeat_after_a_delta_takes_its_changed_area_from_the_meta(session):
+    whole = encode_jpeg(Image.new("RGB", (64, 48), "white"))
+    region = encode_jpeg(Image.new("RGB", (16, 16), "blue"))
+    session.media(packet(1, whole))
+    session.media(delta(2, (0, 0, 16, 16), region))
+    # A whole frame of the same picture, re-encoded: the bytes differ from
+    # the brain's reconstruction, the meta says it is a heartbeat.
+    session.media(packet(3, encode_jpeg(Image.new("RGB", (64, 48), "white"))))
+    assert session.ring.newest().changed
+    meta = {"seq": 3, "display": 1, "changed_rect": []}
+    asyncio.run(session.receive(json.dumps({"type": "media.frame.meta", "data": meta})))
+    assert not session.ring.newest().changed

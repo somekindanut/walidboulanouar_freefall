@@ -19,6 +19,7 @@ use zbus::blocking::Connection;
 use zbus::proxy::CacheProperties;
 use zbus::zvariant::{ObjectPath, OwnedFd, OwnedObjectPath, OwnedValue, Value};
 
+use crate::delta::{self, RegionDelta};
 use crate::input::{self, Op};
 use crate::keysyms;
 use crate::monitor;
@@ -437,6 +438,10 @@ pub struct PortalCapture {
     /// Frame snapshot captured by [`Capture::refresh`] so `display_bounds`,
     /// `windows`, and `grab` all observe the same frame dimensions in one cycle.
     pending: Option<Result<RawFrame, String>>,
+    /// Region-delta capture: what changed since the last frame sent.
+    delta: RegionDelta,
+    /// When this capture started (the delta gate's heartbeat clock).
+    started: Instant,
 }
 
 impl PortalCapture {
@@ -454,6 +459,8 @@ impl PortalCapture {
             target,
             last_size: [first.width, first.height],
             pending: None,
+            delta: RegionDelta::new(),
+            started: Instant::now(),
         })
     }
 
@@ -476,6 +483,45 @@ impl PortalCapture {
 
     fn bounds(&self) -> Option<[f64; 4]> {
         self.bounds_for(self.frame_size())
+    }
+
+    /// What one grab sends: the plan's canvas, cropped, masked and scaled,
+    /// with the owner it reports. Shared by `grab` and `grab_changed`.
+    fn canvas(&mut self, plan: &CapturePlan) -> Result<(Canvas, Option<TargetBinding>), String> {
+        let f = match self.pending.take() {
+            Some(res) => res?,
+            None => self.frames.wait_frame(portal::REFRESH_FRAME_TIMEOUT)?,
+        };
+        // Private mode, second check after the frame source's own: never send
+        // the picked window while it is undrawn (all black).
+        if self.target.is_some() && !pixels::is_drawn(&f.data, f.width, f.height, f.stride) {
+            return Err(crate::frames::Skip::Undrawn.explain().into());
+        }
+        self.last_size = [f.width, f.height];
+        let bounds = self.bounds_for([f.width, f.height]).ok_or("unknown stream size")?;
+        let rgb = pixels::to_rgb(&f.data, f.width, f.height, f.stride, f.format)?;
+        let full = Canvas {
+            width: f.width,
+            height: f.height,
+            rgb,
+        };
+        // The plan's region in buffer pixels (HiDPI buffers are larger than points).
+        let region = [
+            plan.region[0] - bounds[0],
+            plan.region[1] - bounds[1],
+            plan.region[2],
+            plan.region[3],
+        ];
+        let r = pixels::to_canvas(region, [0.0, 0.0, bounds[2], bounds[3]], [f.width, f.height]);
+        let mut canvas = Canvas::black(r[2].max(1) as u32, r[3].max(1) as u32);
+        canvas.paste(&full.rgb, full.width, full.height, -r[0], -r[1], [0, 0, r[2], r[3]]);
+        let owner = match (plan.keep.is_some(), self.target) {
+            (false, _) => None,
+            // The compositor streams only the picked window.
+            (true, Some(t)) if self.session.stream.source_type == Some(portal::SOURCE_WINDOW) => Some(t),
+            (true, _) => return Err("Private mode without a window stream".into()),
+        };
+        Ok((canvas.fit_width(pixels::frame_width()), owner))
     }
 }
 
@@ -515,46 +561,25 @@ impl Capture for PortalCapture {
     }
 
     fn grab(&mut self, _display: u32, plan: &CapturePlan) -> Result<Frame, String> {
-        let f = match self.pending.take() {
-            Some(res) => res?,
-            None => self.frames.wait_frame(portal::REFRESH_FRAME_TIMEOUT)?,
-        };
-        // Private mode, second check after the frame source's own: never send
-        // the picked window while it is undrawn (all black).
-        if self.target.is_some() && !pixels::is_drawn(&f.data, f.width, f.height, f.stride) {
-            return Err(crate::frames::Skip::Undrawn.explain().into());
-        }
-        self.last_size = [f.width, f.height];
-        let bounds = self.bounds_for([f.width, f.height]).ok_or("unknown stream size")?;
-        let rgb = pixels::to_rgb(&f.data, f.width, f.height, f.stride, f.format)?;
-        let full = Canvas {
-            width: f.width,
-            height: f.height,
-            rgb,
-        };
-        // The plan's region in buffer pixels (HiDPI buffers are larger than points).
-        let region = [
-            plan.region[0] - bounds[0],
-            plan.region[1] - bounds[1],
-            plan.region[2],
-            plan.region[3],
-        ];
-        let r = pixels::to_canvas(region, [0.0, 0.0, bounds[2], bounds[3]], [f.width, f.height]);
-        let mut canvas = Canvas::black(r[2].max(1) as u32, r[3].max(1) as u32);
-        canvas.paste(&full.rgb, full.width, full.height, -r[0], -r[1], [0, 0, r[2], r[3]]);
-        let owner = match (plan.keep.is_some(), self.target) {
-            (false, _) => None,
-            // The compositor streams only the picked window.
-            (true, Some(t)) if self.session.stream.source_type == Some(portal::SOURCE_WINDOW) => Some(t),
-            (true, _) => return Err("Private mode without a window stream".into()),
-        };
-        let canvas = canvas.fit_width(pixels::frame_width());
+        let (canvas, owner) = self.canvas(plan)?;
         Ok(Frame {
             jpeg: canvas.jpeg(pixels::JPEG_QUALITY)?,
             width: canvas.width,
             height: canvas.height,
             owner,
+            delta: None,
+            changed_rect: None,
         })
+    }
+
+    fn supports_delta(&self) -> bool {
+        true
+    }
+
+    fn grab_changed(&mut self, _display: u32, plan: &CapturePlan) -> Result<Option<Frame>, String> {
+        let (canvas, owner) = self.canvas(plan)?;
+        let delta = self.delta.feed(&canvas, self.started.elapsed());
+        delta::encode(&canvas, owner, delta)
     }
 }
 

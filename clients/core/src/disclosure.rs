@@ -297,6 +297,7 @@ mod tests {
             decider: Some(decider.into()),
             stt: Some(stt.into()),
             voice_local: Some(voice_local),
+            screen_delta: None,
             // What a brain with a local planner and safety check reports;
             // hosted companies are named whatever it says.
             screen_local: Some(true),
